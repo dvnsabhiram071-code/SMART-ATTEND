@@ -17,6 +17,7 @@ secrets.*
 
 # Local Development Databases (H2 / SQLite)
 backend/data/
+backend/migration-backup/
 *.mv.db
 *.trace.db
 *.db

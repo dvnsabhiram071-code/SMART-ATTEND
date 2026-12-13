@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+data/
+migration-backup/
+target/
+*.mv.db
+*.trace.db
+*.log
+.git
+.idea
+*.iml

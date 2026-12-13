@@ -402,3 +402,13 @@ CREATE TABLE IF NOT EXISTS account_audit_logs (
   INDEX idx_account_audit_created (created_at),
   INDEX idx_account_audit_target (target_user_code)
 ) ENGINE=InnoDB;
+
+-- 23. contact_messages
+CREATE TABLE IF NOT EXISTS contact_messages (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(150) NOT NULL,
+  email VARCHAR(150) NOT NULL,
+  subject VARCHAR(200) NOT NULL,
+  message TEXT NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
