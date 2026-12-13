@@ -650,4 +650,26 @@ class SmartAttendIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.studentId").value("KUB25ECE002"));
     }
+
+    @Test
+    @Order(6)
+    void vercelCorsPreflightAndAuthConfigAllowed() throws Exception {
+        mockMvc.perform(options("/api/public/auth-config")
+                        .header("Origin", "https://smart-attend-azure.vercel.app")
+                        .header("Access-Control-Request-Method", "GET")
+                        .header("Access-Control-Request-Headers", "Content-Type,Authorization"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "https://smart-attend-azure.vercel.app"));
+
+        mockMvc.perform(get("/api/public/auth-config")
+                        .header("Origin", "https://smart-attend-azure.vercel.app"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "https://smart-attend-azure.vercel.app"))
+                .andExpect(jsonPath("$.turnstileEnabled").value(true));
+
+        mockMvc.perform(options("/api/public/auth-config")
+                        .header("Origin", "https://untrusted-origin.example.com")
+                        .header("Access-Control-Request-Method", "GET"))
+                .andExpect(status().isForbidden());
+    }
 }

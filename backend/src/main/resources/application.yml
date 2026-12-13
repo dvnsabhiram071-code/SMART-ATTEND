@@ -54,7 +54,7 @@ app:
     secret: ${JWT_SECRET:SmartAttendKishkindaUniversityBallariProductionSecretKey2026SecureJWT9876543210}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
   cors:
-    allowed-origins: ${CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://localhost,https://localhost,capacitor://localhost}
+    allowed-origins: ${CORS_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://localhost,https://localhost,capacitor://localhost,https://smart-attend-azure.vercel.app,https://smart-attend-*.vercel.app}
   groq:
     api-key: ${GROQ_API_KEY:}
     api-url: ${GROQ_API_URL:https://api.groq.com/openai/v1/chat/completions}
