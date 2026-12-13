@@ -1,0 +1,9 @@
+{
+  "appId": "com.kishkinda.smartattend",
+  "appName": "SMART ATTEND",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  }
+}

@@ -1,0 +1,76 @@
+# Environment files & Secrets (preserve only template .env.example files)
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+secrets.*
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+
+# Local Development Databases (H2 / SQLite)
+backend/data/
+*.mv.db
+*.trace.db
+*.db
+*.sqlite
+
+# Java / Spring Boot / Maven
+backend/target/
+target/
+backend/.mvn/wrapper/maven-wrapper.jar
+*.class
+*.jar
+*.war
+*.ear
+!frontend/android/gradle/wrapper/gradle-wrapper.jar
+hs_err_pid*
+
+# Node.js / React / Vite
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+frontend/.vite/
+dist/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.local
+
+# Android Studio / Gradle / Capacitor generated artifacts
+.gradle/
+frontend/android/.gradle/
+frontend/android/build/
+frontend/android/app/build/
+frontend/android/local.properties
+frontend/android/capacitor-cordova-android-plugins/
+frontend/android/app/src/main/assets/public/
+frontend/android/app/src/main/assets/capacitor.config.json
+frontend/android/app/src/main/assets/capacitor.plugins.json
+*.apk
+*.aab
+*.ap_
+*.aar
+*.dex
+captures/
+.cxx/
+.externalNativeBuild/
+
+# IntelliJ IDEA / VS Code / OS
+.idea/
+.vscode/
+*.iml
+out/
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
