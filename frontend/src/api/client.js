@@ -1,19 +1,40 @@
 import axios from 'axios';
 
 const API_URL_STORAGE_KEY = 'smartattend_api_url';
+const PRODUCTION_RENDER_API_URL = 'https://smart-attend-naya.onrender.com/api';
+
+function normalizeApiBaseUrl(rawUrl) {
+  const cleaned = (rawUrl || '').trim().replace(/\/+$/, '');
+  if (!cleaned) return '';
+  if (/^https?:\/\//i.test(cleaned)) {
+    try {
+      const parsed = new URL(cleaned);
+      if (!parsed.pathname || parsed.pathname === '/') {
+        return `${cleaned}/api`;
+      }
+    } catch {
+      // Keep raw cleaned URL if URL parsing fails
+    }
+  }
+  return cleaned;
+}
 
 export function getApiBaseUrl() {
   try {
     const custom = localStorage.getItem(API_URL_STORAGE_KEY);
-    if (custom && custom.trim()) return custom.trim().replace(/\/+$/, '');
+    if (custom && custom.trim()) return normalizeApiBaseUrl(custom);
   } catch {
     // Ignore storage failures
   }
-  return (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '');
+  const configured = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL;
+  if (configured && configured.trim()) {
+    return normalizeApiBaseUrl(configured);
+  }
+  return import.meta.env.PROD ? PRODUCTION_RENDER_API_URL : '/api';
 }
 
 export function setApiBaseUrlOverride(nextUrl) {
-  const cleaned = (nextUrl || '').trim().replace(/\/+$/, '');
+  const cleaned = normalizeApiBaseUrl(nextUrl);
   try {
     if (cleaned) {
       localStorage.setItem(API_URL_STORAGE_KEY, cleaned);
@@ -30,7 +51,7 @@ export function setApiBaseUrlOverride(nextUrl) {
 
 const api = axios.create({
   baseURL: getApiBaseUrl(),
-  timeout: 15000,
+  timeout: 45000,
   headers: {
     'Content-Type': 'application/json',
   },

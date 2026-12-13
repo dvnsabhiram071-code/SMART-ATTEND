@@ -187,6 +187,8 @@ export function TurnstileWidget({
   }
 
   if (configError) {
+    const currentEndpoint = getApiBaseUrl();
+    const isLocalLanEndpoint = /^http:\/\/(localhost|127\.|10\.|192\.168\.|172\.)/i.test(currentEndpoint);
     return (
       <div className="rounded-xl border border-amber-400/50 bg-amber-950/75 px-4 py-3 text-xs text-amber-100 space-y-2.5">
         <div className="flex items-start gap-2.5">
@@ -194,10 +196,12 @@ export function TurnstileWidget({
           <div className="min-w-0 flex-1">
             <p className="font-semibold">Unable to reach SMART ATTEND server</p>
             <p className="text-amber-200/90 mt-0.5 break-all">
-              Endpoint: <span className="font-mono">{getApiBaseUrl()}</span>
+              Endpoint: <span className="font-mono">{currentEndpoint}</span>
             </p>
             <p className="text-amber-200/80 mt-0.5">
-              Ensure your phone and server are on the same Wi-Fi and port 8081 is open.
+              {isLocalLanEndpoint
+                ? 'Ensure your device and local backend server are on the same network and reachable.'
+                : 'Check your internet connection or wait briefly while the backend server wakes up, then retry.'}
             </p>
           </div>
         </div>
@@ -228,7 +232,7 @@ export function TurnstileWidget({
               required
               value={serverInput}
               onChange={(e) => setServerInput(e.target.value)}
-              placeholder="http://192.168.1.100:8081/api"
+              placeholder="https://smart-attend-naya.onrender.com/api"
               className="flex-1 min-w-0 rounded-lg bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none"
             />
             <button
