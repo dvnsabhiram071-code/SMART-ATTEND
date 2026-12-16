@@ -64,6 +64,14 @@ app:
     provider: ${MAIL_PROVIDER:auto}
     from: ${MAIL_FROM:${SMTP_FROM:}}
     from-name: ${MAIL_FROM_NAME:SMART-ATTEND}
+    gmail:
+      client-id: ${GMAIL_CLIENT_ID:}
+      client-secret: ${GMAIL_CLIENT_SECRET:}
+      refresh-token: ${GMAIL_REFRESH_TOKEN:}
+      sender-email: ${GMAIL_SENDER_EMAIL:dvnsabhiram071@gmail.com}
+      from-name: ${GMAIL_FROM_NAME:${MAIL_FROM_NAME:SMART-ATTEND}}
+      token-url: ${GMAIL_TOKEN_URL:https://oauth2.googleapis.com/token}
+      send-url: ${GMAIL_SEND_URL:https://gmail.googleapis.com/gmail/v1/users/me/messages/send}
     resend:
       api-key: ${RESEND_API_KEY:}
       api-url: ${RESEND_API_URL:https://api.resend.com/emails}
