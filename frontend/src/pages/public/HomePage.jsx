@@ -9,16 +9,17 @@ import {
 import { PublicLayout } from '../../components/layout/PublicLayout';
 import { BrandIntro } from '../../components/public/BrandIntro';
 import { InstitutionUrlPage } from './InstitutionUrlPage';
-import { LoginPage } from '../auth/LoginPage';
 import { SmartAttendLogo } from '../../components/ui/Logo';
 import { useAuth } from '../../context/AuthContext';
-import api from '../../api/client';
+import { useInstitution } from '../../context/InstitutionContext';
+import api, { checkBackendHealth } from '../../api/client';
 
 const INTRO_SESSION_KEY = 'smartattend_intro_seen';
 
 export function HomePage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { subdomain } = useInstitution();
   const isNativeApp = Capacitor.isNativePlatform();
   const [liveStats, setLiveStats] = useState({ departments: 0, students: 0, faculty: 0 });
   const [showIntro, setShowIntro] = useState(() => {
@@ -29,6 +30,11 @@ export function HomePage() {
     }
   });
   const [revealNextScreen, setRevealNextScreen] = useState(false);
+
+  useEffect(() => {
+    // Silently pre-warm the Render backend during splash/startup so institution check is fast
+    checkBackendHealth({ timeoutMs: 25000 }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (showIntro) {
@@ -48,6 +54,16 @@ export function HomePage() {
     setRevealNextScreen(true);
   }, []);
 
+  const resolvePostIntroTarget = useCallback(() => {
+    if (isNativeApp && user) {
+      if (user.mustChangePassword) return { path: '/change-password-required', state: undefined };
+      if (user.role === 'ADMIN') return { path: '/admin/dashboard', state: undefined };
+      if (user.role === 'FACULTY') return { path: '/faculty/dashboard', state: undefined };
+      if (user.role === 'STUDENT') return { path: '/student/dashboard', state: undefined };
+    }
+    return { path: '/institution-setup', state: { settled: true } };
+  }, [isNativeApp, user]);
+
   const finishIntroTransition = useCallback(() => {
     try {
       sessionStorage.setItem(INTRO_SESSION_KEY, 'true');
@@ -55,12 +71,9 @@ export function HomePage() {
       // Ignore storage restrictions
     }
     setShowIntro(false);
-    if (isNativeApp) {
-      navigate('/login', { replace: true, state: { fromIntro: true } });
-    } else {
-      navigate('/institution-setup', { replace: true, state: { settled: true } });
-    }
-  }, [navigate, isNativeApp]);
+    const target = resolvePostIntroTarget();
+    navigate(target.path, { replace: true, state: target.state });
+  }, [navigate, resolvePostIntroTarget]);
 
   const skipIntroImmediately = useCallback(() => {
     try {
@@ -70,12 +83,9 @@ export function HomePage() {
     }
     setRevealNextScreen(true);
     setShowIntro(false);
-    if (isNativeApp) {
-      navigate('/login', { replace: true, state: { fromIntro: true } });
-    } else {
-      navigate('/institution-setup', { replace: true, state: { settled: true } });
-    }
-  }, [navigate, isNativeApp]);
+    const target = resolvePostIntroTarget();
+    navigate(target.path, { replace: true, state: target.state });
+  }, [navigate, resolvePostIntroTarget]);
   const features = [
     { icon: QrCode, title: 'Dynamic QR Attendance', desc: 'Time-limited encrypted QR sessions with live scan tracking and automatic duplicate-scan protection.' },
     { icon: Sparkles, title: 'Groq AI Analytics', desc: 'Backend-verified attendance data explained in natural language for admins, faculty, and students.' },
@@ -111,12 +121,8 @@ export function HomePage() {
 
   if (showIntro) {
     return (
-      <div className={`relative min-h-[100dvh] overflow-x-hidden ${isNativeApp ? 'bg-[#071636]' : 'bg-white'}`}>
-        {isNativeApp ? (
-          <LoginPage embedded revealActive={revealNextScreen} />
-        ) : (
-          <InstitutionUrlPage revealActive={revealNextScreen} />
-        )}
+      <div className="relative min-h-[100dvh] overflow-x-hidden bg-white">
+        {!(isNativeApp && user) && <InstitutionUrlPage revealActive={revealNextScreen} />}
         <BrandIntro
           onStartExit={startNextScreenTransition}
           onComplete={finishIntroTransition}
@@ -131,6 +137,7 @@ export function HomePage() {
     if (user?.role === 'ADMIN') return <Navigate to="/admin/dashboard" replace />;
     if (user?.role === 'FACULTY') return <Navigate to="/faculty/dashboard" replace />;
     if (user?.role === 'STUDENT') return <Navigate to="/student/dashboard" replace />;
+    if (!subdomain) return <Navigate to="/institution-setup" replace />;
     return <Navigate to="/login" replace />;
   }
 

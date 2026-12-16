@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Capacitor } from '@capacitor/core';
 import { motion } from 'framer-motion';
 import {
   Building2, Eye, EyeOff, Globe, HelpCircle, ShieldAlert, X
 } from 'lucide-react';
-import api from '../../api/client';
+import api, { buildApiErrorDiagnostic, executeWithColdStartRecovery } from '../../api/client';
 import campusImage from '../../assets/kishkinda-campus-bg.jpg';
 import kishkindaLogo from '../../assets/kishkinda-logo.png';
 import { UploadedLogoIcon } from '../../components/ui/Logo';
@@ -15,7 +16,8 @@ import { useToast } from '../../context/ToastContext';
 
 export function LoginPage({ embedded = false, revealActive = true }) {
   const { login } = useAuth();
-  const { subdomain } = useInstitution();
+  const { subdomain, institutionUrl } = useInstitution();
+  const isNativeApp = Capacitor.isNativePlatform();
   const { addToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -27,6 +29,8 @@ export function LoginPage({ embedded = false, revealActive = true }) {
   const [captchaReset, setCaptchaReset] = useState(0);
   const [configLoading, setConfigLoading] = useState(true);
   const [configError, setConfigError] = useState('');
+  const [configDiagnostic, setConfigDiagnostic] = useState(null);
+  const [wakeupNotice, setWakeupNotice] = useState('');
   const fallbackSiteKey = (import.meta.env.VITE_TURNSTILE_SITE_KEY || '').trim();
   const [authConfig, setAuthConfig] = useState({
     turnstileEnabled: Boolean(fallbackSiteKey),
@@ -42,23 +46,70 @@ export function LoginPage({ embedded = false, revealActive = true }) {
   const [helpOpen, setHelpOpen] = useState(false);
 
   const loadAuthConfig = useCallback(() => {
+    let active = true;
     setConfigLoading(true);
     setConfigError('');
-    api
-      .get('/public/auth-config')
+    setConfigDiagnostic(null);
+    setWakeupNotice('');
+
+    const controller = new AbortController();
+    const slowHintTimer = setTimeout(() => {
+      if (active) {
+        setWakeupNotice('Connecting to SMART-ATTEND server... Please wait while it wakes up.');
+      }
+    }, 3500);
+
+    executeWithColdStartRecovery(
+      ({ timeout, signal }) => api.get('/public/auth-config', { timeout, signal }),
+      {
+        maxWaitMs: 240000,
+        requestTimeoutMs: 25000,
+        healthTimeoutMs: 20000,
+        initialBackoffMs: 3000,
+        maxBackoffMs: 30000,
+        signal: controller.signal,
+        onProgress: ({ phase, elapsedMs, nextDelayMs }) => {
+          if (!active) return;
+          const elapsedSec = Math.max(1, Math.round(elapsedMs / 1000));
+          const delaySec = Math.max(1, Math.round(nextDelayMs / 1000));
+          if (phase === 'waiting') {
+            setWakeupNotice(`Connecting to SMART-ATTEND server... (${elapsedSec}s elapsed, retrying in ${delaySec}s)`);
+          } else if (phase === 'probing') {
+            setWakeupNotice(`Connecting to SMART-ATTEND server... Checking server health (${elapsedSec}s elapsed).`);
+          } else if (phase === 'verifying') {
+            setWakeupNotice('Loading security verification...');
+          }
+        },
+      }
+    )
       .then((res) => {
+        if (!active) return;
         setAuthConfig(res.data);
         setConfigError('');
+        setConfigDiagnostic(null);
       })
       .catch((err) => {
-        setConfigError(err?.message || 'Unable to reach backend authentication service.');
+        if (!active || controller.signal.aborted || err?.code === 'ERR_CANCELED') return;
+        const diagnostic = err?.diagnostic || buildApiErrorDiagnostic(err);
+        setConfigDiagnostic(diagnostic);
+        setConfigError(diagnostic.networkError || 'Unable to reach backend authentication service.');
       })
-      .finally(() => setConfigLoading(false));
+      .finally(() => {
+        if (!active) return;
+        active = false;
+        clearTimeout(slowHintTimer);
+        setWakeupNotice('');
+        setConfigLoading(false);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+      clearTimeout(slowHintTimer);
+    };
   }, []);
 
-  useEffect(() => {
-    loadAuthConfig();
-  }, [loadAuthConfig]);
+  useEffect(() => loadAuthConfig(), [loadAuthConfig]);
 
   useEffect(() => {
     const query = subdomain ? `?subdomain=${encodeURIComponent(subdomain)}` : '';
@@ -114,6 +165,10 @@ export function LoginPage({ embedded = false, revealActive = true }) {
   const fromIntroRoute = Boolean(location.state?.fromIntro);
   const shouldAnimateReveal = embedded ? revealActive : !fromIntroRoute;
 
+  if (isNativeApp && !embedded && !subdomain) {
+    return <Navigate to="/institution-setup" replace />;
+  }
+
   return (
     <div className="relative min-h-[100dvh] w-full overflow-x-hidden flex flex-col justify-between bg-[#071636]">
       {/* High-resolution Kishkinda University campus architectural photograph */}
@@ -129,10 +184,13 @@ export function LoginPage({ embedded = false, revealActive = true }) {
       />
 
       {/* Top Bar: Clean Campus Switcher (no truncated https:// URL) */}
-      <div className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-8 pt-4 sm:pt-5 flex items-center justify-between gap-2.5">
+      <div className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-8 pt-[calc(1rem+env(safe-area-inset-top))] sm:pt-5 flex items-center justify-between gap-2.5">
         <div className="inline-flex items-center gap-2 rounded-full bg-slate-950/60 backdrop-blur-md border border-white/15 px-3.5 py-1.5 text-xs text-white/95">
           <Globe className="h-3.5 w-3.5 text-[#FACC15] shrink-0" />
-          <span className="font-medium whitespace-nowrap">
+          <span
+            title={institutionUrl || undefined}
+            className="font-medium whitespace-nowrap"
+          >
             {institutionInfo.displayName || 'Select Campus'}
           </span>
           <span className="text-white/30">·</span>
@@ -144,13 +202,15 @@ export function LoginPage({ embedded = false, revealActive = true }) {
           </Link>
         </div>
 
-        <Link
-          to="/features"
-          className="rounded-full bg-slate-950/60 backdrop-blur-md border border-white/15 px-3.5 py-1.5 text-xs font-medium text-white/90 hover:text-white hover:bg-slate-950/80 transition-colors shrink-0 whitespace-nowrap"
-        >
-          <span className="hidden sm:inline">Platform Overview</span>
-          <span className="sm:hidden">Overview</span>
-        </Link>
+        {!isNativeApp && (
+          <Link
+            to="/features"
+            className="rounded-full bg-slate-950/60 backdrop-blur-md border border-white/15 px-3.5 py-1.5 text-xs font-medium text-white/90 hover:text-white hover:bg-slate-950/80 transition-colors shrink-0 whitespace-nowrap"
+          >
+            <span className="hidden sm:inline">Platform Overview</span>
+            <span className="sm:hidden">Overview</span>
+          </Link>
+        )}
       </div>
 
       {/* Main Centered University Logo + Welcome Heading + Dark Glass Login Card */}
@@ -249,7 +309,9 @@ export function LoginPage({ embedded = false, revealActive = true }) {
                 siteKey={authConfig.turnstileSiteKey}
                 enabled={authConfig.turnstileEnabled}
                 loading={configLoading}
+                wakeupStatus={wakeupNotice}
                 configError={configError}
+                diagnostic={configDiagnostic}
                 onRetryConfig={loadAuthConfig}
                 onTokenChange={handleToken}
                 resetSignal={captchaReset}

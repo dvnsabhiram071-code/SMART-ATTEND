@@ -1,5 +1,4 @@
 import React, { createContext, useCallback, useContext, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
 import { buildInstitutionUrl } from '../utils/institutionUrl';
 
 export { buildInstitutionUrl };
@@ -12,9 +11,7 @@ const InstitutionContext = createContext(null);
 export function InstitutionProvider({ children }) {
   const [subdomain, setSubdomain] = useState(() => {
     try {
-      const saved = localStorage.getItem(SUBDOMAIN_KEY);
-      if (saved) return saved;
-      return Capacitor.isNativePlatform() ? 'kishkindauniversity' : '';
+      return localStorage.getItem(SUBDOMAIN_KEY) || '';
     } catch {
       return '';
     }
@@ -24,17 +21,16 @@ export function InstitutionProvider({ children }) {
     try {
       const savedUrl = localStorage.getItem(URL_KEY);
       if (savedUrl) return savedUrl;
-      const savedSub = localStorage.getItem(SUBDOMAIN_KEY)
-        || (Capacitor.isNativePlatform() ? 'kishkindauniversity' : '');
+      const savedSub = localStorage.getItem(SUBDOMAIN_KEY) || '';
       return buildInstitutionUrl(savedSub);
     } catch {
       return '';
     }
   });
 
-  const saveInstitution = useCallback((nextSubdomain) => {
+  const saveInstitution = useCallback((nextSubdomain, resolvedUrl) => {
     const normalized = (nextSubdomain || '').trim().toLowerCase();
-    const url = buildInstitutionUrl(normalized);
+    const url = (resolvedUrl || '').trim() || buildInstitutionUrl(normalized);
     setSubdomain(normalized);
     setInstitutionUrl(url);
     try {

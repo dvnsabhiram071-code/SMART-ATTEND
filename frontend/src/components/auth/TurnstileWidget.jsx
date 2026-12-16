@@ -9,7 +9,9 @@ export function TurnstileWidget({
   siteKey,
   enabled,
   loading = false,
+  wakeupStatus = '',
   configError = '',
+  diagnostic = null,
   onRetryConfig,
   onTokenChange,
   resetSignal = 0,
@@ -180,8 +182,11 @@ export function TurnstileWidget({
 
   if (loading) {
     return (
-      <div className="rounded-xl bg-white/95 px-4 py-3 border border-slate-200 min-h-[68px] flex items-center">
-        <div className="h-4 w-48 animate-pulse rounded bg-slate-200" />
+      <div className="rounded-xl bg-white/95 px-4 py-3 border border-slate-200 min-h-[68px] flex items-center gap-3">
+        <div className="h-4 w-4 animate-spin rounded-full border-2 border-[#1668E8] border-t-transparent shrink-0" />
+        <span className="text-xs text-slate-600 font-medium">
+          {wakeupStatus || 'Loading security verification...'}
+        </span>
       </div>
     );
   }
@@ -193,16 +198,23 @@ export function TurnstileWidget({
       <div className="rounded-xl border border-amber-400/50 bg-amber-950/75 px-4 py-3 text-xs text-amber-100 space-y-2.5">
         <div className="flex items-start gap-2.5">
           <WifiOff className="h-4 w-4 shrink-0 mt-0.5 text-amber-300" />
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 space-y-1">
             <p className="font-semibold">Unable to reach SMART ATTEND server</p>
-            <p className="text-amber-200/90 mt-0.5 break-all">
-              Endpoint: <span className="font-mono">{currentEndpoint}</span>
+            <p className="text-amber-200/90 break-all">
+              Endpoint: <span className="font-mono">{diagnostic?.requestUrl || currentEndpoint}</span>
             </p>
-            <p className="text-amber-200/80 mt-0.5">
+            <p className="text-amber-200/80">
               {isLocalLanEndpoint
                 ? 'Ensure your device and local backend server are on the same network and reachable.'
-                : 'Check your internet connection or wait briefly while the backend server wakes up, then retry.'}
+                : 'Render may still be waking up from sleep, or your network blocked the connection. Tap Retry Connection.'}
             </p>
+            {diagnostic && (
+              <div className="mt-1.5 rounded-lg bg-slate-950/55 border border-amber-300/20 px-2.5 py-2 font-mono text-[11px] text-amber-100/90 space-y-0.5 break-all">
+                <div>Status: {diagnostic.status ?? 'NO_RESPONSE'} | Code: {diagnostic.code || 'NONE'} | Timeout: {diagnostic.timeoutMs ?? 'default'}ms</div>
+                <div>Error: {diagnostic.networkError}</div>
+                {diagnostic.errorResponse && <div>Response: {diagnostic.errorResponse}</div>}
+              </div>
+            )}
           </div>
         </div>
 

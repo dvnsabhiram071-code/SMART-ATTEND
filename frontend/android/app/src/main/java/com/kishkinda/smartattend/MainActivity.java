@@ -19,8 +19,8 @@ public class MainActivity extends BridgeActivity {
             WebSettings settings = webView.getSettings();
             settings.setDomStorageEnabled(true);
             settings.setJavaScriptCanOpenWindowsAutomatically(true);
-            // Allow https://localhost WebView + Cloudflare Turnstile iframe while still permitting LAN HTTP API calls during local testing
-            settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+            // Production WebView origin (https://localhost), Cloudflare Turnstile, and Render API all use HTTPS
+            settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
 
             CookieManager cookieManager = CookieManager.getInstance();
             cookieManager.setAcceptCookie(true);
