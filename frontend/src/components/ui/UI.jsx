@@ -168,29 +168,57 @@ export function EmptyState({ icon: Icon = Inbox, title = 'No records found', des
   );
 }
 
+export function ConnectionErrorState({
+  title = 'Unable to load portal data',
+  message = 'The SMART-ATTEND server could not be reached right now.',
+  onRetry,
+  theme = 'admin',
+}) {
+  return (
+    <Card className="p-6 sm:p-8 max-w-lg mx-auto my-8 text-center space-y-4">
+      <div className="mx-auto h-12 w-12 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 flex items-center justify-center text-amber-600 dark:text-amber-400">
+        <Inbox className="h-6 w-6" />
+      </div>
+      <div className="space-y-1.5">
+        <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">{title}</h2>
+        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">{message}</p>
+      </div>
+      {onRetry && (
+        <div className="pt-1">
+          <Button theme={theme} onClick={onRetry}>
+            Retry Loading
+          </Button>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 export function Modal({ open, onClose, title, subtitle, children, size = 'md' }) {
   if (!open) return null;
   const maxW = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' }[size];
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/50 backdrop-blur-sm">
       <motion.div
         initial={{ opacity: 0, scale: 0.96, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        className={`w-full ${maxW} rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-elevated overflow-hidden max-h-[90vh] flex flex-col`}
+        className={`w-full ${maxW} rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-elevated overflow-hidden max-h-[90dvh] flex flex-col`}
       >
-        <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-slate-100 dark:border-slate-800">
-          <div>
-            <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">{title}</h2>
+        <div className="flex items-start justify-between gap-4 px-4 sm:px-6 py-4 border-b border-slate-100 dark:border-slate-800">
+          <div className="min-w-0">
+            <h2 className="font-display text-base sm:text-lg font-bold text-slate-900 dark:text-white">{title}</h2>
             {subtitle && <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{subtitle}</p>}
           </div>
           <button
+            type="button"
+            aria-label="Close modal"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="rounded-lg p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="p-6 overflow-y-auto">{children}</div>
+        <div className="p-4 sm:p-6 overflow-y-auto">{children}</div>
       </motion.div>
     </div>
   );

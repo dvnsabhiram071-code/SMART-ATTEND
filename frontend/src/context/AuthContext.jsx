@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import api from '../api/client';
+import api, { UNAUTHORIZED_EVENT, executeWithColdStartRecovery } from '../api/client';
 
 const AuthContext = createContext(null);
 
@@ -15,23 +15,58 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(Boolean(localStorage.getItem('smartattend_token')));
 
   useEffect(() => {
+    const handleUnauthorized = () => setUser(null);
+    window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+  }, []);
+
+  useEffect(() => {
     const token = localStorage.getItem('smartattend_token');
     if (!token) {
       setLoading(false);
-      return;
+      return undefined;
     }
-    api
-      .get('/auth/me')
+
+    let active = true;
+    const controller = new AbortController();
+
+    executeWithColdStartRecovery(
+      ({ timeout, signal }) => api.get('/auth/me', { timeout, signal }),
+      {
+        maxWaitMs: 60000,
+        requestTimeoutMs: 15000,
+        healthTimeoutMs: 12000,
+        initialBackoffMs: 2500,
+        maxBackoffMs: 12000,
+        signal: controller.signal,
+      }
+    )
       .then((res) => {
+        if (!active) return;
         setUser(res.data);
-        localStorage.setItem('smartattend_user', JSON.stringify(res.data));
+        try {
+          localStorage.setItem('smartattend_user', JSON.stringify(res.data));
+        } catch {
+          // Ignore storage errors
+        }
       })
-      .catch(() => {
-        localStorage.removeItem('smartattend_token');
-        localStorage.removeItem('smartattend_user');
-        setUser(null);
+      .catch((err) => {
+        if (!active || controller.signal.aborted || err?.code === 'ERR_CANCELED') return;
+        const status = err?.response?.status;
+        if (status === 401 || status === 403) {
+          localStorage.removeItem('smartattend_token');
+          localStorage.removeItem('smartattend_user');
+          setUser(null);
+        }
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
   }, []);
 
   const persistSession = (token, loggedUser) => {

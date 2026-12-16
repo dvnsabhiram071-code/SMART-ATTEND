@@ -169,7 +169,7 @@ export function classifyApiError(error) {
     return {
       kind: 'network',
       retryable: true,
-      message: `Unable to reach SMART-ATTEND server over HTTPS (${diagnostic.code || diagnostic.networkError}).`,
+      message: 'Unable to reach the SMART-ATTEND server right now. Check your internet connection or try again shortly.',
       diagnostic,
     };
   }
@@ -180,6 +180,19 @@ export function classifyApiError(error) {
     message: serverMessage || `Unexpected response (HTTP ${status}).`,
     diagnostic,
   };
+}
+
+export function getFriendlyErrorMessage(error, fallback = 'Something went wrong. Please try again.') {
+  const serverMessage =
+    typeof error?.response?.data === 'object' && error?.response?.data?.message
+      ? String(error.response.data.message).trim()
+      : '';
+  if (serverMessage) return serverMessage;
+  const classified = classifyApiError(error);
+  if (classified.kind !== 'unknown' && classified.message) {
+    return classified.message;
+  }
+  return fallback;
 }
 
 export function isTransientStartupError(error) {
@@ -364,6 +377,8 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+export const UNAUTHORIZED_EVENT = 'smartattend:unauthorized';
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {
@@ -374,6 +389,9 @@ api.interceptors.response.use(
     if (error.response?.status === 401 && !window.location.pathname.startsWith('/login')) {
       localStorage.removeItem('smartattend_token');
       localStorage.removeItem('smartattend_user');
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT));
+      }
     }
     return Promise.reject(error);
   }

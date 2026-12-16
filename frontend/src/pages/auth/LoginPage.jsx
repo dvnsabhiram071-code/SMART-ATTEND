@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import {
   Building2, Eye, EyeOff, Globe, HelpCircle, ShieldAlert, X
 } from 'lucide-react';
-import api, { buildApiErrorDiagnostic, executeWithColdStartRecovery } from '../../api/client';
+import api, { buildApiErrorDiagnostic, executeWithColdStartRecovery, getFriendlyErrorMessage } from '../../api/client';
 import campusImage from '../../assets/kishkinda-campus-bg.jpg';
 import kishkindaLogo from '../../assets/kishkinda-logo.png';
 import { UploadedLogoIcon } from '../../components/ui/Logo';
@@ -113,10 +113,14 @@ export function LoginPage({ embedded = false, revealActive = true }) {
 
   useEffect(() => {
     const query = subdomain ? `?subdomain=${encodeURIComponent(subdomain)}` : '';
-    api
-      .get(`/public/institution${query}`)
+    const controller = new AbortController();
+    executeWithColdStartRecovery(
+      ({ timeout, signal }) => api.get(`/public/institution${query}`, { timeout, signal }),
+      { maxWaitMs: 60000, requestTimeoutMs: 15000, initialBackoffMs: 2500, maxBackoffMs: 12000, signal: controller.signal }
+    )
       .then((res) => setInstitutionInfo(res.data))
       .catch(() => {});
+    return () => controller.abort();
   }, [subdomain]);
 
   const handleToken = useCallback((token) => setCaptchaToken(token), []);
@@ -153,7 +157,7 @@ export function LoginPage({ embedded = false, revealActive = true }) {
       else if (role === 'FACULTY') navigate('/faculty/dashboard', { replace: true });
       else navigate('/student/dashboard', { replace: true });
     } catch (err) {
-      const msg = err.response?.data?.message || 'Sign in failed. Please verify your credentials.';
+      const msg = getFriendlyErrorMessage(err, 'Sign in failed. Please verify your credentials.');
       setError(msg);
       addToast(msg, 'error');
       setCaptchaReset((c) => c + 1);
@@ -246,7 +250,7 @@ export function LoginPage({ embedded = false, revealActive = true }) {
           </div>
 
           {/* Dark Glass Login Card */}
-          <div className="w-full rounded-2xl bg-slate-950/72 backdrop-blur-md border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.55)] p-5 sm:p-7 space-y-5">
+          <div className="w-full rounded-2xl bg-slate-950/72 backdrop-blur-md border border-white/15 shadow-[0_24px_64px_rgba(0,0,0,0.55)] px-4 py-5 sm:p-7 space-y-5">
             <h2 className="font-display text-lg sm:text-xl font-semibold text-white">
               Sign in here
             </h2>

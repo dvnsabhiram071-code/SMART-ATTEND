@@ -1,35 +1,56 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   CheckCircle2, XCircle, Calendar, Percent, Sparkles, AlertTriangle, QrCode, ArrowRight, Camera
 } from 'lucide-react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
-import api from '../../api/client';
-import { Card, StatCard, Button, Badge, StatusBadge, PageHeader, Modal, Input, Skeleton } from '../../components/ui/UI';
+import api, { executeWithColdStartRecovery, getFriendlyErrorMessage } from '../../api/client';
+import { Card, StatCard, Button, Badge, StatusBadge, PageHeader, Modal, Input, Skeleton, ConnectionErrorState } from '../../components/ui/UI';
 import { QrCameraScanner } from '../../components/attendance/QrCameraScanner';
 import { useToast } from '../../context/ToastContext';
 
 export function StudentDashboard() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [qrModal, setQrModal] = useState(false);
   const [qrToken, setQrToken] = useState('');
   const [cameraActive, setCameraActive] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const abortRef = useRef(null);
   const { addToast } = useToast();
   const navigate = useNavigate();
 
-  const load = () => {
+  const load = useCallback(async () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setLoading(true);
-    api.get('/student/dashboard')
-      .then((res) => setData(res.data))
-      .catch(() => addToast('Failed to load Student dashboard', 'error'))
-      .finally(() => setLoading(false));
-  };
+    setLoadError('');
+    try {
+      const res = await executeWithColdStartRecovery(
+        ({ timeout, signal }) => api.get('/student/dashboard', { timeout, signal }),
+        { maxWaitMs: 60000, requestTimeoutMs: 20000, initialBackoffMs: 2500, maxBackoffMs: 12000, signal: controller.signal }
+      );
+      if (controller.signal.aborted || abortRef.current !== controller) return;
+      setData(res.data);
+    } catch (err) {
+      if (controller.signal.aborted || err?.code === 'ERR_CANCELED' || abortRef.current !== controller) return;
+      const msg = getFriendlyErrorMessage(err, 'Failed to load Student dashboard.');
+      setLoadError(msg);
+      addToast(msg, 'error');
+    } finally {
+      if (abortRef.current === controller && !controller.signal.aborted) {
+        setLoading(false);
+      }
+    }
+  }, [addToast]);
 
   useEffect(() => {
     load();
-  }, []);
+    return () => abortRef.current?.abort();
+  }, [load]);
 
   const submitQrToken = async (tokenValue) => {
     const cleanToken = (tokenValue || '').trim();
@@ -54,7 +75,7 @@ export function StudentDashboard() {
     await submitQrToken(qrToken);
   };
 
-  if (loading || !data) {
+  if (loading && !data) {
     return (
       <div className="space-y-6">
         <Skeleton className="h-12 w-72" />
@@ -62,6 +83,17 @@ export function StudentDashboard() {
           {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-28" />)}
         </div>
       </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <ConnectionErrorState
+        title="Unable to load Student Dashboard"
+        message={loadError || 'The SMART-ATTEND server could not be reached. Please try again.'}
+        onRetry={load}
+        theme="student"
+      />
     );
   }
 

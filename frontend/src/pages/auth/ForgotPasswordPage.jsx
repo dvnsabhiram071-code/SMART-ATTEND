@@ -4,7 +4,7 @@ import { KeyRound, Mail } from 'lucide-react';
 import { PublicLayout } from '../../components/layout/PublicLayout';
 import { Card, Button, Input } from '../../components/ui/UI';
 import { useToast } from '../../context/ToastContext';
-import api from '../../api/client';
+import api, { getFriendlyErrorMessage } from '../../api/client';
 
 export function ForgotPasswordPage() {
   const [step, setStep] = useState(1);
@@ -26,7 +26,7 @@ export function ForgotPasswordPage() {
       addToast(res.data.message);
       setStep(2);
     } catch (err) {
-      addToast(err.response?.data?.message || 'Failed to send reset OTP', 'error');
+      addToast(getFriendlyErrorMessage(err, 'Failed to send reset OTP'), 'error');
     } finally {
       setLoading(false);
     }
@@ -40,7 +40,7 @@ export function ForgotPasswordPage() {
       addToast(res.data.message);
       navigate('/login');
     } catch (err) {
-      addToast(err.response?.data?.message || 'Password reset failed', 'error');
+      addToast(getFriendlyErrorMessage(err, 'Password reset failed'), 'error');
     } finally {
       setLoading(false);
     }

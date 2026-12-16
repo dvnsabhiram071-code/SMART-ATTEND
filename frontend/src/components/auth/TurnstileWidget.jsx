@@ -192,28 +192,26 @@ export function TurnstileWidget({
   }
 
   if (configError) {
-    const currentEndpoint = getApiBaseUrl();
-    const isLocalLanEndpoint = /^http:\/\/(localhost|127\.|10\.|192\.168\.|172\.)/i.test(currentEndpoint);
+    const canOverrideServer = import.meta.env.DEV;
     return (
       <div className="rounded-xl border border-amber-400/50 bg-amber-950/75 px-4 py-3 text-xs text-amber-100 space-y-2.5">
         <div className="flex items-start gap-2.5">
           <WifiOff className="h-4 w-4 shrink-0 mt-0.5 text-amber-300" />
           <div className="min-w-0 flex-1 space-y-1">
-            <p className="font-semibold">Unable to reach SMART ATTEND server</p>
-            <p className="text-amber-200/90 break-all">
-              Endpoint: <span className="font-mono">{diagnostic?.requestUrl || currentEndpoint}</span>
-            </p>
-            <p className="text-amber-200/80">
-              {isLocalLanEndpoint
-                ? 'Ensure your device and local backend server are on the same network and reachable.'
-                : 'Render may still be waking up from sleep, or your network blocked the connection. Tap Retry Connection.'}
+            <p className="font-semibold">Unable to connect to SMART-ATTEND security service</p>
+            <p className="text-amber-200/85 leading-relaxed">
+              The server may still be waking up or your connection was interrupted. Please tap Retry Connection in a moment.
             </p>
             {diagnostic && (
-              <div className="mt-1.5 rounded-lg bg-slate-950/55 border border-amber-300/20 px-2.5 py-2 font-mono text-[11px] text-amber-100/90 space-y-0.5 break-all">
-                <div>Status: {diagnostic.status ?? 'NO_RESPONSE'} | Code: {diagnostic.code || 'NONE'} | Timeout: {diagnostic.timeoutMs ?? 'default'}ms</div>
-                <div>Error: {diagnostic.networkError}</div>
-                {diagnostic.errorResponse && <div>Response: {diagnostic.errorResponse}</div>}
-              </div>
+              <details className="pt-1">
+                <summary className="cursor-pointer text-[11px] font-medium text-amber-200/80 hover:text-white select-none">
+                  Connection details
+                </summary>
+                <div className="mt-1.5 rounded-lg bg-slate-950/55 border border-amber-300/20 px-2.5 py-2 font-mono text-[11px] text-amber-100/90 space-y-0.5 break-all">
+                  <div>Status: {diagnostic.status ?? 'NO_RESPONSE'} | Code: {diagnostic.code || 'NONE'} | Timeout: {diagnostic.timeoutMs ?? 'default'}ms</div>
+                  <div>Error: {diagnostic.networkError}</div>
+                </div>
+              </details>
             )}
           </div>
         </div>
@@ -228,16 +226,18 @@ export function TurnstileWidget({
               <RefreshCw className="h-3.5 w-3.5" /> Retry Connection
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => setEditingServer((v) => !v)}
-            className="inline-flex items-center gap-1 rounded-lg border border-amber-300/35 px-2.5 py-1.5 font-semibold text-amber-200 hover:bg-white/10"
-          >
-            {editingServer ? 'Cancel' : 'Change Server URL'}
-          </button>
+          {canOverrideServer && (
+            <button
+              type="button"
+              onClick={() => setEditingServer((v) => !v)}
+              className="inline-flex items-center gap-1 rounded-lg border border-amber-300/35 px-2.5 py-1.5 font-semibold text-amber-200 hover:bg-white/10"
+            >
+              {editingServer ? 'Cancel' : 'Change Server URL'}
+            </button>
+          )}
         </div>
 
-        {editingServer && (
+        {canOverrideServer && editingServer && (
           <form onSubmit={handleSaveServerUrl} className="flex items-center gap-2 pt-1">
             <input
               type="url"
@@ -289,7 +289,7 @@ export function TurnstileWidget({
           </div>
         ) : (
           <>
-            <div ref={containerRef} className="w-full min-h-[65px] flex items-center justify-center sm:justify-start" />
+            <div ref={containerRef} className="w-full min-h-[65px] overflow-x-auto no-scrollbar flex items-center justify-center sm:justify-start" />
             <div className="hidden sm:flex items-center gap-1 text-[11px] text-slate-400 pr-1 shrink-0">
               <ShieldCheck className="h-3.5 w-3.5 text-blue-600" />
               <span>Protected</span>

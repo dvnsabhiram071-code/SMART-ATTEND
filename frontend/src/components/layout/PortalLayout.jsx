@@ -142,7 +142,12 @@ export function PortalLayout({ roleTheme = 'admin', navItems, children }) {
           <aside className={`relative w-64 max-w-full flex flex-col ${cfg.sidebarBg}`}>
             <div className="p-4 flex items-center justify-between border-b border-white/10">
               <SmartAttendLogo darkText size="sm" variant={roleTheme} />
-              <button onClick={() => setSidebarOpen(false)} className="p-1 text-white/70 hover:text-white">
+              <button
+                type="button"
+                aria-label="Close navigation menu"
+                onClick={() => setSidebarOpen(false)}
+                className="p-1 text-white/70 hover:text-white"
+              >
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -162,9 +167,11 @@ export function PortalLayout({ roleTheme = 'admin', navItems, children }) {
 
       {/* Main Content */}
       <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 h-16 border-b border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-30 min-h-[4rem] pt-[env(safe-area-inset-top)] border-b border-slate-200/80 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md px-3.5 sm:px-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
+              type="button"
+              aria-label="Open navigation menu"
               onClick={() => setSidebarOpen(true)}
               className="lg:hidden p-2 rounded-xl border border-slate-200 dark:border-slate-700"
             >
@@ -177,8 +184,9 @@ export function PortalLayout({ roleTheme = 'admin', navItems, children }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 sm:gap-2.5">
             <button
+              type="button"
               onClick={toggleTheme}
               aria-label="Toggle theme"
               className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -187,6 +195,8 @@ export function PortalLayout({ roleTheme = 'admin', navItems, children }) {
             </button>
 
             <button
+              type="button"
+              aria-label="Open notifications"
               onClick={() => navigate(`/${roleTheme}/notifications`)}
               className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 relative"
             >
@@ -194,7 +204,7 @@ export function PortalLayout({ roleTheme = 'admin', navItems, children }) {
             </button>
 
             <div className="flex items-center gap-2.5 pl-2 border-l border-slate-200 dark:border-slate-800">
-              <div className="h-8 w-8 rounded-full bg-slate-900 dark:bg-slate-700 text-white text-xs font-bold flex items-center justify-center">
+              <div className="h-8 w-8 rounded-full bg-slate-900 dark:bg-slate-700 text-white text-xs font-bold flex items-center justify-center shrink-0">
                 {user?.fullName?.charAt(0) || 'U'}
               </div>
               <div className="hidden md:block leading-tight text-left">
@@ -207,7 +217,7 @@ export function PortalLayout({ roleTheme = 'admin', navItems, children }) {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-[calc(1rem+env(safe-area-inset-bottom))] max-w-[1440px] w-full mx-auto overflow-x-hidden">
           {children}
         </main>
       </div>

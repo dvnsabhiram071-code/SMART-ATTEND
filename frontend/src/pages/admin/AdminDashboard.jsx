@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Users, GraduationCap, Building2, BookOpen, Layers, UserCheck, UserX,
@@ -8,8 +8,8 @@ import {
   ResponsiveContainer, LineChart, Line, BarChart, Bar, PieChart, Pie, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip, Legend
 } from 'recharts';
-import api from '../../api/client';
-import { Card, StatCard, Button, Badge, PageHeader, Select, Skeleton } from '../../components/ui/UI';
+import api, { executeWithColdStartRecovery, getFriendlyErrorMessage } from '../../api/client';
+import { Card, StatCard, Button, Badge, PageHeader, Select, Skeleton, ConnectionErrorState } from '../../components/ui/UI';
 import { useToast } from '../../context/ToastContext';
 
 export function AdminDashboard() {
@@ -17,31 +17,49 @@ export function AdminDashboard() {
   const [years, setYears] = useState([]);
   const [selectedYear, setSelectedYear] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const abortRef = useRef(null);
   const { addToast } = useToast();
   const navigate = useNavigate();
 
-  const load = async (yearId) => {
+  const load = useCallback(async (yearId, { fetchYears = false } = {}) => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setLoading(true);
+    setLoadError('');
     try {
-      
-      const [dashRes, ayRes] = await Promise.all([
-        api.get(`/admin/dashboard${yearId ? `?academicYearId=${yearId}` : ''}`),
-        api.get('/academic-years'),
-      ]);
+      const [dashRes, ayRes] = await executeWithColdStartRecovery(
+        ({ timeout, signal }) =>
+          Promise.all([
+            api.get(`/admin/dashboard${yearId ? `?academicYearId=${yearId}` : ''}`, { timeout, signal }),
+            fetchYears ? api.get('/academic-years', { timeout, signal }) : Promise.resolve(null),
+          ]),
+        { maxWaitMs: 60000, requestTimeoutMs: 20000, initialBackoffMs: 2500, maxBackoffMs: 12000, signal: controller.signal }
+      );
+      if (controller.signal.aborted || abortRef.current !== controller) return;
       setData(dashRes.data);
-      setYears(ayRes.data);
-    } catch {
-      addToast('Failed to load Admin dashboard', 'error');
+      if (ayRes) setYears(ayRes.data);
+    } catch (err) {
+      if (controller.signal.aborted || err?.code === 'ERR_CANCELED' || abortRef.current !== controller) return;
+      const msg = getFriendlyErrorMessage(err, 'Failed to load Admin dashboard.');
+      setLoadError(msg);
+      addToast(msg, 'error');
     } finally {
-      setLoading(false);
+      if (abortRef.current === controller && !controller.signal.aborted) {
+        setLoading(false);
+      }
     }
-  };
+  }, [addToast]);
 
   useEffect(() => {
-    load(selectedYear);
-  }, [selectedYear]);
+    load(selectedYear, { fetchYears: years.length === 0 });
+  }, [selectedYear, load]);
 
-  if (loading || !data) {
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  if (loading && !data) {
     return (
       <div className="space-y-6">
         <Skeleton className="h-12 w-64" />
@@ -56,6 +74,17 @@ export function AdminDashboard() {
     );
   }
 
+  if (!data) {
+    return (
+      <ConnectionErrorState
+        title="Unable to load Admin Dashboard"
+        message={loadError || 'The SMART-ATTEND server could not be reached. Please try again.'}
+        onRetry={() => load(selectedYear, { fetchYears: years.length === 0 })}
+        theme="admin"
+      />
+    );
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -63,7 +92,7 @@ export function AdminDashboard() {
         subtitle={`Kishkinda University, Ballari · Academic Year ${data.activeAcademicYear}`}
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
-            <Select value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)} className="w-40">
+            <Select value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)} className="w-full sm:w-44">
               <option value="">Active Year ({data.activeAcademicYear})</option>
               {years.map((y) => <option key={y.id} value={y.id}>{y.yearLabel}</option>)}
             </Select>

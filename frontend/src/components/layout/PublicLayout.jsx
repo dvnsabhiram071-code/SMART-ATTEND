@@ -71,6 +71,9 @@ export function PublicLayout({ children }) {
           </div>
 
           <button
+            type="button"
+            aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={mobileOpen}
             onClick={() => setMobileOpen(!mobileOpen)}
             className="md:hidden p-2 rounded-xl border border-slate-200 dark:border-slate-800"
           >
@@ -91,6 +94,14 @@ export function PublicLayout({ children }) {
               </NavLink>
             ))}
             <div className="pt-2 flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                <span>{dark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}</span>
+              </button>
               <Link
                 to={portalPath}
                 onClick={() => setMobileOpen(false)}
@@ -133,7 +144,7 @@ export function PublicLayout({ children }) {
             </ul>
           </div>
         </div>
-        <div className="border-t border-slate-800/80 py-5 px-4 text-center text-xs text-slate-500">
+        <div className="border-t border-slate-800/80 py-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] px-4 text-center text-xs text-slate-500">
           © {new Date().getFullYear()} SMART ATTEND · Kishkinda University, Ballari. All rights reserved.
         </div>
       </footer>

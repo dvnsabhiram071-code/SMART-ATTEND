@@ -1,24 +1,50 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookOpen, Layers, CalendarCheck, ClipboardCheck, Clock, QrCode, Sparkles, TrendingUp } from 'lucide-react';
-import api from '../../api/client';
-import { Card, StatCard, Button, Badge, PageHeader, Skeleton } from '../../components/ui/UI';
+import api, { executeWithColdStartRecovery, getFriendlyErrorMessage } from '../../api/client';
+import { Card, StatCard, Button, Badge, PageHeader, Skeleton, ConnectionErrorState } from '../../components/ui/UI';
 import { useToast } from '../../context/ToastContext';
 
 export function FacultyDashboard() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const abortRef = useRef(null);
   const { addToast } = useToast();
   const navigate = useNavigate();
 
-  useEffect(() => {
-    api.get('/faculty/dashboard')
-      .then((res) => setData(res.data))
-      .catch(() => addToast('Failed to load Faculty dashboard', 'error'))
-      .finally(() => setLoading(false));
-  }, []);
+  const load = useCallback(async () => {
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
 
-  if (loading || !data) {
+    setLoading(true);
+    setLoadError('');
+    try {
+      const res = await executeWithColdStartRecovery(
+        ({ timeout, signal }) => api.get('/faculty/dashboard', { timeout, signal }),
+        { maxWaitMs: 60000, requestTimeoutMs: 20000, initialBackoffMs: 2500, maxBackoffMs: 12000, signal: controller.signal }
+      );
+      if (controller.signal.aborted || abortRef.current !== controller) return;
+      setData(res.data);
+    } catch (err) {
+      if (controller.signal.aborted || err?.code === 'ERR_CANCELED' || abortRef.current !== controller) return;
+      const msg = getFriendlyErrorMessage(err, 'Failed to load Faculty dashboard.');
+      setLoadError(msg);
+      addToast(msg, 'error');
+    } finally {
+      if (abortRef.current === controller && !controller.signal.aborted) {
+        setLoading(false);
+      }
+    }
+  }, [addToast]);
+
+  useEffect(() => {
+    load();
+    return () => abortRef.current?.abort();
+  }, [load]);
+
+  if (loading && !data) {
     return (
       <div className="space-y-6">
         <Skeleton className="h-12 w-72" />
@@ -26,6 +52,17 @@ export function FacultyDashboard() {
           {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-28" />)}
         </div>
       </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <ConnectionErrorState
+        title="Unable to load Faculty Dashboard"
+        message={loadError || 'The SMART-ATTEND server could not be reached. Please try again.'}
+        onRetry={load}
+        theme="faculty"
+      />
     );
   }
 
@@ -67,8 +104,8 @@ export function FacultyDashboard() {
           ) : (
             <div className="space-y-3">
               {data.todayTimetable.map((t) => (
-                <div key={t.id} className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 flex items-center justify-between">
-                  <div>
+                <div key={t.id} className="rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
                     <p className="text-sm font-bold">{t.subjectName} ({t.subjectCode})</p>
                     <p className="text-xs text-slate-500">{t.departmentCode} · Sem {t.semesterNumber} Sec {t.sectionName} · Room {t.classroom}</p>
                   </div>
@@ -91,12 +128,12 @@ export function FacultyDashboard() {
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-slate-800">
               {data.recentSessions.map((s) => (
-                <div key={s.id} className="py-2.5 flex items-center justify-between text-xs">
-                  <div>
+                <div key={s.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="min-w-0">
                     <p className="font-bold text-slate-900 dark:text-white">{s.subjectName} ({s.departmentCode} S{s.semesterNumber}-{s.sectionName})</p>
                     <p className="text-slate-500">{s.sessionDate} · {s.topic || 'Lecture'}</p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 shrink-0">
                     <Badge variant="emerald">{s.presentCount} P</Badge>
                     <Badge variant="red">{s.absentCount} A</Badge>
                   </div>
