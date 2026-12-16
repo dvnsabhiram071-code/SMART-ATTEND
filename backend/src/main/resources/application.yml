@@ -61,8 +61,14 @@ app:
     model: ${GROQ_MODEL:openai/gpt-oss-120b}
   mail:
     enabled: ${MAIL_ENABLED:${SMTP_ENABLED:true}}
+    provider: ${MAIL_PROVIDER:auto}
     from: ${MAIL_FROM:${SMTP_FROM:}}
-    from-name: ${MAIL_FROM_NAME:SMART ATTEND - Kishkinda University}
+    from-name: ${MAIL_FROM_NAME:SMART-ATTEND}
+    resend:
+      api-key: ${RESEND_API_KEY:}
+      api-url: ${RESEND_API_URL:https://api.resend.com/emails}
+      from: ${RESEND_FROM_EMAIL:${RESEND_FROM:onboarding@resend.dev}}
+      from-name: ${RESEND_FROM_NAME:SMART-ATTEND}
   turnstile:
     site-key: ${TURNSTILE_SITE_KEY:}
     secret-key: ${TURNSTILE_SECRET_KEY:}

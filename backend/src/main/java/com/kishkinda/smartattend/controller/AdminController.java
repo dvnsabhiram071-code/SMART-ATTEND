@@ -115,7 +115,7 @@ public class AdminController {
                 "SMART ATTEND Email Configuration Test",
                 result.delivered()
                         ? "Test email delivered successfully to " + recipient
-                        : "SMTP delivery failed: " + result.errorMessage(),
+                        : "Email delivery failed: " + result.errorMessage(),
                 result.errorMessage(),
                 LocalDateTime.now()
         );

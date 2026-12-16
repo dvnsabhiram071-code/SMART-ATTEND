@@ -672,4 +672,46 @@ class SmartAttendIntegrationTest {
                         .header("Access-Control-Request-Method", "GET"))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    @Order(7)
+    void studentTempPasswordResendWorkflowAndFailurePreservationWork() throws Exception {
+        when(mailSender.createMimeMessage()).thenAnswer(inv -> new MimeMessage((Session) null));
+        doNothing().when(mailSender).send(any(MimeMessage.class));
+
+        // Fetch existing student (Vikram Aditya - KUB26CSE001 created in Order 5)
+        JsonNode stuPage = objectMapper.readTree(mockMvc.perform(get("/api/admin/students?search=KUB26CSE001")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        long targetStudentId = stuPage.get("content").get(0).get("id").asLong();
+
+        // Resend temporary password -> new 24h temp password dispatched
+        mockMvc.perform(post("/api/admin/students/" + targetStudentId + "/resend-credentials")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.studentId").value("KUB26CSE001"))
+                .andExpect(jsonPath("$.emailDeliveryStatus").value("SENT"));
+
+        ArgumentCaptor<MimeMessage> cap = ArgumentCaptor.forClass(MimeMessage.class);
+        verify(mailSender, atLeastOnce()).send(cap.capture());
+        String latestTempPw = extractTempPassword(cap.getValue());
+
+        // Resent temporary password works for login and forces first-login password change
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"identifier": "KUB26CSE001", "password": "%s", "captchaToken": "valid-captcha-token"}
+                                """.formatted(latestTempPw)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.requiresPasswordChange").value(true));
+
+        // Simulate provider failure on resend -> student stays preserved and failure is recorded honestly
+        doThrow(new MailSendException("Provider HTTP 403 rejected")).when(mailSender).send(any(MimeMessage.class));
+        mockMvc.perform(post("/api/admin/students/" + targetStudentId + "/resend-credentials")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.studentId").value("KUB26CSE001"))
+                .andExpect(jsonPath("$.emailDeliveryStatus").value("FAILED"))
+                .andExpect(jsonPath("$.emailDeliveryError").isNotEmpty());
+    }
 }
